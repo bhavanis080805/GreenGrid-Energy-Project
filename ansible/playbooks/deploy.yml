@@ -1,10 +1,27 @@
 ---
-- name: Deploy GreenGrid Solar Operations Portal
+- name: Deploy approved GreenGrid Docker release
   hosts: greengrid
   become: true
 
+  vars:
+    release_version: "{{ deployment_version | default('1.0.1') }}"
+    artifact_name: "greengrid-portal-{{ release_version }}.tar"
+
   tasks:
-    - name: Create application directory
+
+    - name: Check deployment artifact
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/../../deployment/artifacts/{{ artifact_name }}"
+      delegate_to: localhost
+      become: false
+      register: artifact
+
+    - name: Verify artifact exists
+      ansible.builtin.assert:
+        that:
+          - artifact.stat.exists
+
+    - name: Create deployment directory
       ansible.builtin.file:
         path: /opt/greengrid
         state: directory
@@ -12,22 +29,21 @@
         group: ubuntu
         mode: "0755"
 
-    - name: Copy application files
+    - name: Transfer Docker image
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../../app/"
-        dest: /opt/greengrid/app/
-        owner: ubuntu
-        group: ubuntu
-
-    - name: Copy Dockerfile
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../../Dockerfile"
-        dest: /opt/greengrid/Dockerfile
+        src: "{{ playbook_dir }}/../../deployment/artifacts/{{ artifact_name }}"
+        dest: "/opt/greengrid/{{ artifact_name }}"
         owner: ubuntu
         group: ubuntu
         mode: "0644"
 
-    - name: Copy Docker Compose file
+    - name: Load Docker image
+      ansible.builtin.command:
+        cmd: "docker load -i /opt/greengrid/{{ artifact_name }}"
+      register: image_load
+      changed_when: "'Loaded image' in image_load.stdout"
+
+    - name: Copy Docker Compose configuration
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../../docker-compose.yml"
         dest: /opt/greengrid/docker-compose.yml
@@ -35,14 +51,31 @@
         group: ubuntu
         mode: "0644"
 
-    - name: Build and deploy application
+    - name: Set release configuration
+      ansible.builtin.copy:
+        dest: /opt/greengrid/.env
+        owner: ubuntu
+        group: ubuntu
+        mode: "0600"
+        content: |
+          IMAGE_TAG={{ release_version }}
+          APP_VERSION={{ release_version }}
+          APP_FORCE_FAILURE=false
+
+    - name: Deploy approved Docker image
       ansible.builtin.command:
-        cmd: docker compose up -d --build
+        cmd: docker compose up -d --no-build --force-recreate
         chdir: /opt/greengrid
-      register: deployment
-      changed_when: true
 
     - name: Verify application health
       ansible.builtin.uri:
         url: http://127.0.0.1/health
         status_code: 200
+      register: health_result
+      retries: 12
+      delay: 5
+      until: health_result.status | default(0) == 200
+
+    - name: Display deployment result
+      ansible.builtin.debug:
+        msg: "GreenGrid version {{ release_version }} deployed successfully."

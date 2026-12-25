@@ -1,18 +1,107 @@
 services:
+
   greengrid-app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-
-    image: greengrid-portal:1.0.0
+    image: greengrid-portal:${IMAGE_TAG:-1.0.1}
     container_name: greengrid-app
-
     ports:
       - "80:5000"
-
     environment:
-      APP_VERSION: "1.0.0"
-      APP_FORCE_FAILURE: "false"
-
+      APP_VERSION: ${APP_VERSION:-1.0.1}
+      APP_FORCE_FAILURE: ${APP_FORCE_FAILURE:-false}
     restart: unless-stopped
     init: true
+    networks:
+      - greengrid-network
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: greengrid-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=3d
+    ports:
+      - "127.0.0.1:9092:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      - greengrid-app
+      - node-exporter
+      - alertmanager
+    restart: unless-stopped
+    networks:
+      - greengrid-network
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    container_name: greengrid-node-exporter
+    command:
+      - --path.rootfs=/host
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    expose:
+      - "9100"
+    restart: unless-stopped
+    networks:
+      - greengrid-network
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    container_name: greengrid-alertmanager
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    depends_on:
+      - alert-receiver
+    restart: unless-stopped
+    networks:
+      - greengrid-network
+
+  alert-receiver:
+    image: python:3.12-slim
+    container_name: greengrid-alert-receiver
+    command:
+      - python
+      - /app/alert_receiver.py
+    volumes:
+      - ./monitoring/alert_receiver.py:/app/alert_receiver.py:ro
+    expose:
+      - "8080"
+    restart: unless-stopped
+    networks:
+      - greengrid-network
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    container_name: greengrid-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "127.0.0.1:3002:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - greengrid-network
+
+volumes:
+  prometheus-data:
+  grafana-data:
+  alertmanager-data:
+
+networks:
+  greengrid-network:
+    driver: bridge
