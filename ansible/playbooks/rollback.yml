@@ -1,0 +1,59 @@
+---
+- name: Rollback GreenGrid to previous release
+  hosts: greengrid
+  become: true
+
+  vars:
+    rollback_version: "{{ deployment_version | default('1.0.0') }}"
+
+  tasks:
+
+    - name: Check whether previous Docker image exists
+      ansible.builtin.command:
+        cmd: "docker image inspect greengrid-portal:{{ rollback_version }}"
+      register: image_check
+      changed_when: false
+      failed_when: false
+
+    - name: Verify previous image is available
+      ansible.builtin.assert:
+        that:
+          - image_check.rc == 0
+        fail_msg: "Rollback image is not available on the EC2 instance."
+
+    - name: Configure previous application version
+      ansible.builtin.copy:
+        dest: /opt/greengrid/.env
+        owner: ubuntu
+        group: ubuntu
+        mode: "0600"
+        content: |
+          IMAGE_TAG={{ rollback_version }}
+          APP_VERSION={{ rollback_version }}
+          APP_FORCE_FAILURE=false
+
+    - name: Restore previous Docker image
+      ansible.builtin.command:
+        cmd: docker compose up -d --no-build --force-recreate
+        chdir: /opt/greengrid
+
+    - name: Verify rollback health
+      ansible.builtin.uri:
+        url: http://127.0.0.1/health
+        method: GET
+        status_code: 200
+        return_content: true
+      register: rollback_health
+      retries: 12
+      delay: 5
+      until: rollback_health.status | default(0) == 200
+
+    - name: Verify restored application version
+      ansible.builtin.assert:
+        that:
+          - rollback_health.json.version == rollback_version
+        fail_msg: "Application version does not match rollback version."
+
+    - name: Confirm rollback
+      ansible.builtin.debug:
+        msg: "Rollback to version {{ rollback_version }} successful."

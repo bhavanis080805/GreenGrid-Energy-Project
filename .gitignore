@@ -8,3 +8,6 @@ __pycache__/
 *.tfplan
 .venv/
 venv/
+deployment/artifacts/*.tar
+deployment/artifacts/*.zip
+ansible/inventory/hosts.ini

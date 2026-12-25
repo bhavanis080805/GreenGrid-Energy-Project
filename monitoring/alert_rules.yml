@@ -1,0 +1,21 @@
+groups:
+  - name: greengrid-alerts
+    rules:
+
+      - alert: GreenGridApplicationUnhealthy
+        expr: greengrid_application_healthy == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: GreenGrid application is unhealthy
+          description: The Solar Operations Portal has reported unhealthy status.
+
+      - alert: GreenGridApplicationDown
+        expr: up{job="greengrid-app"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: GreenGrid application target is unavailable
+          description: Prometheus cannot scrape the GreenGrid application.
