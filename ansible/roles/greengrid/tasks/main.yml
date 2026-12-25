@@ -1,0 +1,40 @@
+---
+- name: Update Ubuntu package index
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install required packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - python3
+      - docker.io
+      - docker-compose-v2
+    state: present
+
+- name: Start and enable Docker
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Create Docker group
+  ansible.builtin.group:
+    name: docker
+    state: present
+
+- name: Add Ubuntu user to Docker group
+  ansible.builtin.user:
+    name: ubuntu
+    groups: docker
+    append: true
+
+- name: Create GreenGrid application directory
+  ansible.builtin.file:
+    path: /opt/greengrid
+    state: directory
+    owner: ubuntu
+    group: ubuntu
+    mode: "0755"

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GreenGrid Energy | Solar Operations</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="brand">
+        <div class="brand-icon">☀</div>
+        <div>
+            <h1>GreenGrid Energy</h1>
+            <p>Solar Farm Operations Portal</p>
+        </div>
+    </div>
+
+    <div class="header-status">
+        <span class="status-dot"></span>
+        Application Healthy
+    </div>
+</header>
+
+<main class="container">
+
+    <section class="welcome">
+        <div>
+            <p class="eyebrow">OPERATIONS OVERVIEW</p>
+            <h2>Solar Facility Dashboard</h2>
+            <p>Monitor generation and operational status across facilities.</p>
+        </div>
+        <div class="updated">LIVE OPERATIONS DATA</div>
+    </section>
+
+    <section class="summary-grid">
+
+        <div class="summary-card">
+            <p>Total Facilities</p>
+            <h2>{{ summary.total_facilities }}</h2>
+            <span>Registered solar parks</span>
+        </div>
+
+        <div class="summary-card generation-card">
+            <p>Total Generation</p>
+            <h2>{{ summary.total_generation }} <small>kW</small></h2>
+            <span>Combined power output</span>
+        </div>
+
+        <div class="summary-card">
+            <p>Facilities Offline</p>
+            <h2>{{ summary.offline_facilities }}</h2>
+            <span>Requires operational attention</span>
+        </div>
+
+    </section>
+
+    <section class="facilities-section">
+        <div class="section-heading">
+            <div>
+                <h2>Solar Facilities</h2>
+                <p>Current generation and facility performance</p>
+            </div>
+            <span class="facility-count">3 Facilities</span>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Facility Name</th>
+                        <th>Generation</th>
+                        <th>Target</th>
+                        <th>Performance</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for facility in facilities %}
+                    <tr>
+                        <td class="facility-name">
+                            <span class="sun-icon">☀</span>
+                            {{ facility.name }}
+                        </td>
+
+                        <td class="generation">
+                            {{ facility.generation }} kW
+                        </td>
+
+                        <td>{{ facility.target }} kW</td>
+
+                        <td>
+                            <div class="progress-container">
+                                <div class="progress-bar">
+                                    <div
+                                        class="progress-fill"
+                                        style="width: {{ facility.generation_pct }}%">
+                                    </div>
+                                </div>
+                                <small>{{ facility.generation_pct }}%</small>
+                            </div>
+                        </td>
+
+                        <td>
+                            <span class="badge {{ facility.status|lower }}">
+                                {{ facility.status }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="system-section">
+        <h2>System Information</h2>
+
+        <div class="system-grid">
+            <div class="system-item">
+                <span>Application Version</span>
+                <strong>{{ app_version }}</strong>
+            </div>
+
+            <div class="system-item">
+                <span>Application Health</span>
+                <strong class="healthy">Healthy</strong>
+            </div>
+
+            <div class="system-item">
+                <span>Application Framework</span>
+                <strong>Python Flask</strong>
+            </div>
+        </div>
+    </section>
+
+</main>
+
+<footer>
+    GreenGrid Energy Pvt. Ltd. | Solar Operations and Reliability Portal
+</footer>
+
+</body>
+</html>
