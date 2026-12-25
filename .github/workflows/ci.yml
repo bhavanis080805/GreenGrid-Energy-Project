@@ -45,14 +45,16 @@ jobs:
 
       - name: Build Docker image
         run: |
-          docker build -t greengrid-portal:${{ github.sha }} .
+          docker build \
+            -t greengrid-portal:1.0.1 \
+            -t greengrid-portal:${{ github.sha }} .
 
       - name: Run Docker smoke test
         run: |
           docker run -d \
             --name greengrid-ci \
             -p 5000:5000 \
-            -e APP_VERSION=1.0.0 \
+            -e APP_VERSION=1.0.1 \
             greengrid-portal:${{ github.sha }}
 
           for i in {1..15}; do
@@ -64,6 +66,20 @@ jobs:
 
           docker logs greengrid-ci
           exit 1
+
+      - name: Save versioned Docker image
+        run: |
+          mkdir -p release
+          docker save greengrid-portal:1.0.1 \
+            -o release/greengrid-portal-1.0.1.tar
+
+      - name: Upload deployment artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: greengrid-portal-1.0.1
+          path: release/greengrid-portal-1.0.1.tar
+          retention-days: 7
+          if-no-files-found: error
 
       - name: Cleanup test container
         if: always()
